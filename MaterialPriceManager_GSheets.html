@@ -314,25 +314,49 @@ function normalizeToCsvUrl(rawUrl){
 }
 
 // ── Parse CSV text → material array ──────────────────────────────────────────
+// CSV Structure (from Google Sheets MASTER LIST):
+//   Row 0 = Title banner
+//   Row 1 = Sub-title
+//   Row 2 = Header (หมวดงาน, รหัสวัสดุ, รายการ, หน่วย, ราคาทุน, %Markup, ราคาขาย, แหล่งที่มา, วันที่, ผู้อัปเดต, สถานะ)
+//   Row 3+ = Data
+//   Col:  0=cat  1=id  2=desc  3=unit  4=base  5=markup%  6=sell  7=source  8=date  9=updBy  10=status
 function parseCSV(text){
   const lines = text.trim().split("\n");
-  // Find header row (contains "หมวดงาน" or "Category")
-  let dataStart = 3; // default: row index 3 (Excel row 4)
   const results = [];
+
+  // Auto-detect data start: find first row where col[1] matches Mat.ID pattern (e.g. STR-001)
+  let dataStart = 3;
+  for(let i = 0; i < lines.length; i++){
+    const cols = parseCSVLine(lines[i]);
+    if(cols.length > 2 && /^[A-Z]{2,4}-\d{3,}/.test(clean(cols[1]))){
+      dataStart = i;
+      break;
+    }
+  }
 
   for(let i = dataStart; i < lines.length; i++){
     const cols = parseCSVLine(lines[i]);
     if(cols.length < 5) continue;
     const id   = clean(cols[1]);
     const desc = clean(cols[2]);
-    if(!id || !desc) continue;
+    // Skip rows without valid Mat.ID (footers, legends, empty rows)
+    if(!id || !desc || !/^[A-Z]{2,4}-\d+/.test(id)) continue;
+
+    const base   = parseNum(cols[4]);
+    // Markup: handle both "10%" string and 0.10 decimal
+    const mkRaw  = clean(cols[5]).replace("%","").trim();
+    const markup = parseFloat(mkRaw) > 1 ? parseFloat(mkRaw)/100 : parseFloat(mkRaw) || 0;
+    // Use Sell Price from sheet directly (col 6) — already calculated
+    const sell   = parseNum(cols[6]) || base * (1 + markup);
+
     results.push({
       cat:    clean(cols[0]) || "—",
       id,
       desc,
       unit:   clean(cols[3]) || "—",
-      base:   parseFloat(clean(cols[4])) || 0,
-      markup: parseFloat(clean(cols[5])) || 0,
+      base,
+      markup,
+      sell,   // ← use sheet value directly
       source: clean(cols[7]) || "—",
       updRaw: clean(cols[8]),
       updBy:  clean(cols[9]) || "—",
@@ -343,6 +367,12 @@ function parseCSV(text){
 }
 
 function clean(s){ return (s||"").replace(/^"|"$/g,"").trim(); }
+
+// Parse number — handles "55,555.00" comma-formatted strings
+function parseNum(s){
+  if(!s) return 0;
+  return parseFloat(clean(s).replace(/,/g,"")) || 0;
+}
 
 function parseCSVLine(line){
   const result = [], re = /("(?:[^"]|"")*"|[^,]*)/g;
@@ -495,7 +525,7 @@ function render(){
     const mk = !kw || m.desc.toLowerCase().includes(kw) || m.id.toLowerCase().includes(kw) || m.source.toLowerCase().includes(kw);
     return mc && mk;
   });
-  if(sortKey==="price") rows.sort((a,b)=>(b.base*(1+b.markup))-(a.base*(1+a.markup)));
+  if(sortKey==="price") rows.sort((a,b)=>b.sell - a.sell);
   else if(sortKey==="days") rows.sort((a,b)=>b.days-a.days);
   else rows.sort((a,b)=>a.cat.localeCompare(b.cat,"th")||a.id.localeCompare(b.id));
 
@@ -506,7 +536,7 @@ function render(){
   list.innerHTML = rows.map(item=>{
     const sel  = !!SEL[item.id];
     const st   = badge(item.days);
-    const sell = item.base*(1+item.markup);
+    const sell = item.sell;
     return `
     <div class="ritem${sel?" sel":""}" onclick="toggleSel('${item.id}')">
       <div class="chk${sel?" on":""}">${sel?"✓":""}</div>
@@ -521,7 +551,7 @@ function render(){
       </div>
       <div class="iprice">
         <div class="sell">${fmt(sell)}</div>
-        <div class="sub">฿/${item.unit} · ทุน ${fmt(item.base)}</div>
+        <div class="sub">฿/${item.unit} · ทุน ${fmt(item.base)} · markup ${Math.round(item.markup*100)}%</div>
       </div>
       <div class="sbadge" style="background:${st.bg};color:${st.fg}">${st.lbl}</div>
     </div>`;
@@ -554,7 +584,7 @@ function renderProject(){
   if(!items.length) return;
 
   document.getElementById("p-rows").innerHTML = items.map(({item,qty,remark},i)=>{
-    const sell=item.base*(1+item.markup), q=parseFloat(qty)||0, amt=q*sell, st=badge(item.days);
+    const sell=item.sell, q=parseFloat(qty)||0, amt=q*sell, st=badge(item.days);
     return `
     <div class="prow" style="background:${i%2===0?"#f8fafc":"#fff"}">
       <div>
@@ -573,7 +603,7 @@ function renderProject(){
     </div>`;
   }).join("");
 
-  const total = items.reduce((a,{item,qty})=>a+(parseFloat(qty)||0)*item.base*(1+item.markup),0);
+  const total = items.reduce((a,{item,qty})=>a+(parseFloat(qty)||0)*item.sell,0);
   document.getElementById("p-total-label").textContent = `รวมมูลค่า · ${items.length} รายการ`;
   document.getElementById("p-total").textContent = fmt(total);
 }
@@ -582,10 +612,10 @@ function copyTSV(){
   const items = Object.values(SEL);
   const hdr = ["หมวดงาน","Mat. ID","รายการ","หน่วย","ราคาทุน","Markup%","ราคาขาย","ปริมาณ","มูลค่า","หมายเหตุ"].join("\t");
   const rows = items.map(({item,qty,remark})=>{
-    const q=parseFloat(qty)||0, sell=item.base*(1+item.markup);
+    const q=parseFloat(qty)||0, sell=item.sell;
     return [item.cat,item.id,item.desc,item.unit,item.base.toFixed(2),(item.markup*100).toFixed(0)+"%",sell.toFixed(2),q,(q*sell).toFixed(2),remark].join("\t");
   });
-  const total = items.reduce((a,{item,qty})=>a+(parseFloat(qty)||0)*item.base*(1+item.markup),0);
+  const total = items.reduce((a,{item,qty})=>a+(parseFloat(qty)||0)*item.sell,0);
   rows.push(`\t\t\t\t\t\tรวม\t\t${total.toFixed(2)}\t`);
   navigator.clipboard.writeText([hdr,...rows].join("\n")).then(()=>{
     const btn = document.getElementById("btn-copy");
