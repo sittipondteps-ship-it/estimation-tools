@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Material Price Manager</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Sarabun','Noto Sans Thai',sans-serif;background:#f0f4f8;min-height:100vh}
+:root{
+  --navy:#1B2A4A;--blue:#2E5FA3;--lblue:#D6E4F7;--pale:#EEF4FB;
+  --border:#e2e8f0;--text:#1e293b;--sub:#64748b;--muted:#94a3b8;
+  --green-bg:#dcfce7;--green-fg:#14532d;
+  --amber-bg:#fef3c7;--amber-fg:#92400e;
+  --red-bg:#fee2e2;--red-fg:#991b1b;
+}
+
+/* ── CONFIG SCREEN ── */
+#cfg-screen{min-height:100vh;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:24px}
+.cfg-box{width:100%;max-width:560px}
+.cfg-logo{text-align:center;margin-bottom:28px}
+.cfg-logo .icon{font-size:48px;margin-bottom:8px}
+.cfg-logo h1{color:#f1f5f9;font-size:22px;font-weight:800}
+.cfg-logo p{color:#64748b;font-size:13px;margin-top:4px}
+.cfg-card{background:rgba(30,41,59,.85);border:1px solid #1e293b;border-radius:16px;padding:28px}
+.cfg-card h2{color:#93C5FD;font-size:14px;font-weight:700;margin-bottom:6px}
+.cfg-card p{color:#64748b;font-size:12px;margin-bottom:16px;line-height:1.7}
+.cfg-input{width:100%;padding:11px 14px;background:rgba(15,23,42,.7);border:1.5px solid #334155;border-radius:9px;color:#f1f5f9;font-size:13px;outline:none;font-family:inherit;transition:border .15s}
+.cfg-input:focus{border-color:#2E5FA3}
+.cfg-input::placeholder{color:#475569}
+.btn-load{width:100%;margin-top:14px;padding:12px;background:#2E5FA3;color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s}
+.btn-load:hover{background:#1d4ed8}
+.btn-load:disabled{background:#334155;color:#64748b;cursor:not-allowed}
+.cfg-steps{margin-top:22px;background:rgba(15,23,42,.6);border-radius:10px;padding:16px 18px;border:1px solid #1e293b}
+.cfg-steps h3{color:#94a3b8;font-size:12px;font-weight:600;margin-bottom:10px}
+.cfg-steps ol{list-style:none;padding:0}
+.cfg-steps li{color:#64748b;font-size:12px;line-height:1.9;display:flex;gap:10px;align-items:flex-start}
+.cfg-steps li .num{background:#1e293b;color:#93C5FD;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;margin-top:1px}
+.cfg-steps code{background:#1e293b;color:#7dd3fc;padding:1px 5px;border-radius:4px;font-size:11px}
+.err-box{margin-top:14px;padding:12px 16px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);border-radius:10px;color:#fca5a5;font-size:13px;display:none}
+.loading-box{margin-top:14px;padding:12px 16px;background:rgba(46,95,163,.12);border:1px solid rgba(46,95,163,.3);border-radius:10px;color:#93C5FD;font-size:13px;display:none;align-items:center;gap:10px}
+.spinner{width:16px;height:16px;border:2px solid rgba(147,197,253,.3);border-top-color:#93C5FD;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── APP ── */
+#app-screen{display:none}
+.topbar{background:linear-gradient(135deg,#1B2A4A,#2E5FA3);padding:0 20px;box-shadow:0 4px 20px rgba(0,0,0,.2)}
+.topbar-row{display:flex;align-items:center;gap:10px;padding-top:14px}
+.topbar-title{flex:1}
+.topbar-title h1{color:#fff;font-size:14px;font-weight:800}
+.topbar-title p{color:#93C5FD;font-size:11px}
+.chip{border-radius:20px;padding:3px 9px;font-size:11px;font-weight:700}
+.btn-sm{background:rgba(255,255,255,.12);border:none;color:rgba(255,255,255,.7);border-radius:7px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit}
+.btn-sm:hover{background:rgba(255,255,255,.2)}
+.tabs{display:flex;gap:2px;margin-top:10px}
+.tab-btn{padding:8px 16px;border:none;cursor:pointer;font-size:13px;font-weight:700;border-radius:7px 7px 0 0;transition:all .15s;font-family:inherit;border-bottom:3px solid transparent}
+.tab-btn.active{background:#fff;color:#1B2A4A;border-bottom-color:#2E5FA3}
+.tab-btn:not(.active){background:transparent;color:rgba(255,255,255,.65)}
+.badge{background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:11px;margin-left:5px}
+.content{padding:16px 20px;max-width:1200px;margin:0 auto}
+
+/* refresh bar */
+.refresh-bar{background:#fff;border-radius:10px;padding:9px 14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);display:flex;align-items:center;gap:10px;font-size:12px;color:var(--sub)}
+.refresh-bar .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex-shrink:0}
+.refresh-bar .dot.loading{background:#f59e0b;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.btn-refresh{margin-left:auto;padding:5px 12px;background:#f1f5f9;border:1px solid var(--border);border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}
+.btn-refresh:hover{background:#e2e8f0}
+
+/* filter */
+.filter-bar{background:#fff;border-radius:12px;padding:12px 16px;margin-bottom:12px;box-shadow:0 1px 6px rgba(0,0,0,.07);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.search-wrap{position:relative;flex:1;min-width:200px}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none}
+.search-wrap input{width:100%;padding:8px 10px 8px 34px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;outline:none;font-family:inherit}
+.search-wrap input:focus{border-color:#2E5FA3}
+.cat-pills{display:flex;gap:5px;flex-wrap:wrap}
+.pill{padding:5px 11px;border:1.5px solid var(--border);border-radius:20px;font-size:11px;cursor:pointer;background:#fff;color:#475569;font-family:inherit;transition:all .12s}
+.pill.active{background:#2E5FA3;color:#fff;border-color:#2E5FA3;font-weight:700}
+.sort-sel{padding:6px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;background:#fff;cursor:pointer;outline:none;font-family:inherit}
+.rc{color:var(--muted);font-size:12px;white-space:nowrap}
+
+/* list */
+.result-list{display:flex;flex-direction:column;gap:7px}
+.ritem{background:#fff;border-radius:10px;padding:12px 15px;border:2px solid #f1f5f9;cursor:pointer;transition:all .13s;display:grid;grid-template-columns:26px 1fr auto auto;gap:0 12px;align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.ritem:hover{border-color:#93C5FD}
+.ritem.sel{border-color:#2E5FA3;box-shadow:0 0 0 3px rgba(46,95,163,.1)}
+.chk{width:20px;height:20px;border-radius:5px;border:2px solid #cbd5e1;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .13s;font-size:13px;color:#fff}
+.chk.on{background:#2E5FA3;border-color:#2E5FA3}
+.idesc{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px}
+.imeta{font-size:11px;color:var(--muted);display:flex;gap:7px;flex-wrap:wrap}
+.mtag{background:#f1f5f9;border-radius:4px;padding:1px 5px;color:#64748b}
+.mid{font-family:monospace;color:#6366f1}
+.iprice{text-align:right;min-width:110px}
+.iprice .sell{font-size:15px;font-weight:800;color:var(--navy)}
+.iprice .sub{font-size:11px;color:var(--muted)}
+.sbadge{border-radius:7px;padding:4px 9px;font-size:11px;font-weight:700;white-space:nowrap;text-align:center;min-width:88px}
+.empty{text-align:center;padding:48px;color:var(--muted);background:#fff;border-radius:12px}
+
+/* float */
+#float-btn{position:fixed;bottom:18px;right:18px;background:#2E5FA3;color:#fff;border-radius:12px;padding:12px 20px;box-shadow:0 8px 24px rgba(46,95,163,.45);cursor:pointer;font-size:14px;font-weight:800;z-index:99;display:none;border:none;font-family:inherit}
+
+/* project */
+.pmeta{background:#fff;border-radius:12px;padding:14px 18px;margin-bottom:12px;box-shadow:0 1px 6px rgba(0,0,0,.07)}
+.pmeta h3{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:10px}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.field label{font-size:11px;color:var(--sub);display:block;margin-bottom:4px}
+.field input{width:100%;padding:7px 9px;border:1.5px solid var(--border);border-radius:7px;font-size:13px;outline:none;font-family:inherit}
+.field input:focus{border-color:#2E5FA3}
+.fval{padding:7px 9px;background:#f8fafc;border-radius:7px;font-size:13px;color:#475569;border:1.5px solid #f1f5f9}
+.ptable{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.07);margin-bottom:12px}
+.phdr{display:grid;grid-template-columns:2.2fr 70px 110px 100px 120px 1.5fr 34px;background:#1B2A4A;padding:9px 14px;gap:8px}
+.phdr span{color:#93C5FD;font-size:11px;font-weight:700}
+.prow{display:grid;grid-template-columns:2.2fr 70px 110px 100px 120px 1.5fr 34px;padding:9px 14px;gap:8px;align-items:center;border-bottom:1px solid #f1f5f9}
+.prow:nth-child(even){background:#f8fafc}
+.prow input{padding:6px 7px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;width:100%;outline:none;font-family:inherit}
+.prow input:focus{border-color:#2E5FA3}
+.ptot{display:grid;grid-template-columns:2.2fr 70px 110px 100px 120px 1.5fr 34px;padding:11px 14px;gap:8px;background:#1B2A4A;align-items:center}
+.pact{display:flex;gap:10px;justify-content:space-between;margin-bottom:10px}
+.btn-back{padding:9px 16px;border:1.5px solid #2E5FA3;border-radius:8px;background:#fff;color:#2E5FA3;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn-copy{padding:10px 22px;border:none;border-radius:9px;background:#2E5FA3;color:#fff;font-size:13px;font-weight:800;cursor:pointer;transition:background .2s;font-family:inherit}
+.btn-copy.ok{background:#16a34a}
+.tip{padding:10px 14px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;font-size:12px;color:#0369a1}
+.epj{background:#fff;border-radius:12px;text-align:center;padding:56px;color:var(--muted)}
+.tr{text-align:right} .tc{text-align:center} .mono{font-family:monospace;color:#6366f1}
+</style>
+</head>
+<body>
+
+<!-- ══ CONFIG / SETUP SCREEN ══════════════════════════════════════════════════ -->
+<div id="cfg-screen">
+  <div class="cfg-box">
+    <div class="cfg-logo">
+      <div class="icon">📋</div>
+      <h1>Material Price Manager</h1>
+      <p>Construction Estimation Department</p>
+    </div>
+
+    <div class="cfg-card">
+      <h2>🔗 เชื่อมต่อ Google Sheets</h2>
+      <p>URL ถูก Pre-fill ไว้แล้ว — กด <strong style="color:#93C5FD">เชื่อมต่อ</strong> ได้เลย<br/>
+         <span style="color:#f59e0b;font-size:12px">⚠️ ต้องเปิดจาก GitHub Pages เท่านั้น (ไม่ใช่ file://)</span></p>
+      <input class="cfg-input" id="sheet-url"
+        value="https://docs.google.com/spreadsheets/d/e/2PACX-1vRVkcCq-u9ty3MUIruDRiFKa32XyrRcdvvYH6AZyGBTZsZSLy1OPQL7XbyPM420tg/pub?gid=2002795085&single=true&output=csv"
+        placeholder="https://docs.google.com/...pub?output=csv" />
+      <button class="btn-load" id="btn-load" onclick="connectSheet()">🔌 เชื่อมต่อและโหลดข้อมูล</button>
+      <div class="err-box" id="err-box"></div>
+      <div class="loading-box" id="loading-box">
+        <div class="spinner"></div>
+        <span id="loading-txt">กำลังโหลดข้อมูลจาก Google Sheets...</span>
+      </div>
+    </div>
+
+    <div class="cfg-steps">
+      <h3>📋 วิธีตั้งค่า Google Sheets (ทำครั้งเดียว — 2 นาที)</h3>
+      <ol>
+        <li><span class="num">1</span><span>Upload ไฟล์ <code>MaterialPriceManager_GSheets.html</code> ขึ้น <strong style="color:#94a3b8">GitHub Pages</strong> (ดูคู่มือด้านล่าง)</span></li>
+        <li><span class="num">2</span><span>เปิด App ผ่าน URL <code style="color:#7dd3fc">https://username.github.io/repo/MaterialPriceManager_GSheets.html</code></span></li>
+        <li><span class="num">3</span><span>กด <strong style="color:#93C5FD">เชื่อมต่อและโหลดข้อมูล</strong> — URL ถูก Pre-fill ไว้แล้ว</span></li>
+        <li><span class="num">4</span><span>App จำ URL ไว้ใน Browser อัตโนมัติ — ครั้งต่อไปเปิดได้เลยทันที</span></li>
+        <li><span class="num">5</span><span>แชร์ GitHub Pages Link ให้ทีม 15 คน — ทุกคนใช้ App เดียวกัน Real-time</span></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<!-- ══ APP SCREEN ══════════════════════════════════════════════════════════════ -->
+<div id="app-screen">
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-row">
+      <div style="font-size:20px">📋</div>
+      <div class="topbar-title">
+        <h1>Material Price Manager</h1>
+        <p id="sheet-label">—</p>
+      </div>
+      <div class="chip" id="chip-ok"  style="background:var(--green-bg);color:var(--green-fg)"></div>
+      <div class="chip" id="chip-rev" style="background:var(--amber-bg);color:var(--amber-fg)"></div>
+      <div class="chip" id="chip-exp" style="background:var(--red-bg);color:var(--red-fg)"></div>
+      <button class="btn-sm" onclick="changeSheet()">↩ เปลี่ยน Sheet</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="t-search"  onclick="switchTab('search')">🔍 ค้นหาวัสดุ</button>
+      <button class="tab-btn"        id="t-project" onclick="switchTab('project')">
+        📁 PROJECT LINK <span class="badge" id="sel-badge" style="display:none">0</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- SEARCH PANE -->
+    <div id="pane-search">
+      <!-- Refresh bar -->
+      <div class="refresh-bar">
+        <div class="dot" id="dot"></div>
+        <span id="refresh-label">เชื่อมต่อแล้ว ✓ — Real-time จาก Google Sheets</span>
+        <button class="btn-refresh" onclick="refreshData()">🔄 Refresh ราคา</button>
+      </div>
+
+      <!-- Filter bar -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔎</span>
+          <input type="text" id="kw" placeholder="ค้นหารายการ, Mat. ID, แหล่งที่มา..." oninput="render()"/>
+        </div>
+        <div class="cat-pills" id="cat-pills"></div>
+        <select class="sort-sel" onchange="sortKey=this.value;render()">
+          <option value="cat">เรียง: หมวดงาน</option>
+          <option value="price">เรียง: ราคาสูง-ต่ำ</option>
+          <option value="days">เรียง: อัปเดตนานสุด</option>
+        </select>
+        <div class="rc" id="rc">—</div>
+      </div>
+
+      <div class="result-list" id="result-list"></div>
+    </div>
+
+    <!-- PROJECT PANE -->
+    <div id="pane-project" style="display:none">
+      <div class="pmeta">
+        <h3>📋 ข้อมูลโครงการ</h3>
+        <div class="pgrid">
+          <div class="field"><label>Project ID</label><input id="pid" placeholder="PRJ-2025-001"/></div>
+          <div class="field"><label>ชื่อโครงการ</label><input id="pname" placeholder="อาคาร A"/></div>
+          <div class="field"><label>วันที่</label><div class="fval" id="pdate"></div></div>
+          <div class="field"><label>จัดทำโดย</label><input id="pby" placeholder="ชื่อ-นามสกุล"/></div>
+        </div>
+      </div>
+
+      <div id="p-empty" class="epj">
+        <div style="font-size:48px;margin-bottom:10px">📭</div>
+        <div style="margin-bottom:14px">ยังไม่มีรายการที่เลือก</div>
+        <button onclick="switchTab('search')" style="padding:9px 22px;background:#2E5FA3;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">← ค้นหาวัสดุ</button>
+      </div>
+
+      <div id="p-table" style="display:none">
+        <div class="ptable">
+          <div class="phdr">
+            <span>รายการ</span><span>หน่วย</span>
+            <span class="tr">ราคาขาย(฿)</span><span class="tr">ปริมาณ</span>
+            <span class="tr">มูลค่า(฿)</span><span>หมายเหตุ</span><span></span>
+          </div>
+          <div id="p-rows"></div>
+          <div class="ptot">
+            <div style="grid-column:1/5;color:#93C5FD;font-size:13px;font-weight:700" id="p-total-label">รวมมูลค่า</div>
+            <div class="tr" style="font-size:15px;font-weight:800;color:#FCD34D" id="p-total">—</div>
+            <div></div><div></div>
+          </div>
+        </div>
+        <div class="pact">
+          <button class="btn-back" onclick="switchTab('search')">← เพิ่มรายการ</button>
+          <button class="btn-copy" id="btn-copy" onclick="copyTSV()">📋 Copy → วางใน Excel</button>
+        </div>
+        <div class="tip">💡 กด Copy → ไปที่ Sheet <strong>PROJECT LINK</strong> → คลิก Cell <strong>A8</strong> → <strong>Ctrl+V</strong></div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /app-screen -->
+
+<button id="float-btn" onclick="switchTab('project')">📁 PROJECT LINK (<span id="float-n">0</span>) →</button>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let DB       = [];          // full material list
+let SEL      = {};          // selected: id → {item, qty, remark}
+let activeCat= "ทั้งหมด";
+let sortKey  = "cat";
+let currentTab = "search";
+let sheetId  = "";
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+const fmt = n => Number(n).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function daysSince(v){
+  if(!v) return 999;
+  // Try serial date (Google Sheets exports as string "DD/MM/YYYY" or ISO)
+  let d;
+  if(typeof v === "string"){
+    // DD/MM/YYYY
+    const p = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if(p) d = new Date(+p[3], +p[2]-1, +p[1]);
+    else  d = new Date(v);
+  } else {
+    d = new Date(Math.round((v-25569)*86400*1000));
+  }
+  return isNaN(d) ? 999 : Math.floor((Date.now()-d.getTime())/86400000);
+}
+
+function badge(days){
+  if(days>90) return {lbl:"⛔ Expired", bg:"var(--red-bg)",   fg:"var(--red-fg)"};
+  if(days>60) return {lbl:"⚠ Review",  bg:"var(--amber-bg)", fg:"var(--amber-fg)"};
+  return             {lbl:"✅ OK",      bg:"var(--green-bg)", fg:"var(--green-fg)"};
+}
+
+// ── Normalize any Google Sheets URL → fetchable CSV URL ──────────────────────
+// Supports:
+//   1. /pub?output=csv  (File → Publish to web)  → use directly
+//   2. Regular /spreadsheets/d/ID/...             → convert via gviz/tq
+function normalizeToCsvUrl(rawUrl){
+  const url = rawUrl.trim();
+  // Already a published CSV URL
+  if(url.includes("/pub?") || url.includes("pub?gid")){
+    if(url.includes("output=csv")) return url;
+    return url + (url.includes("?") ? "&" : "?") + "output=csv";
+  }
+  // Regular spreadsheet URL
+  const m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  if(m){
+    const encoded = encodeURIComponent("MASTER LIST");
+    return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&sheet=${encoded}`;
+  }
+  return null;
+}
+
+// ── Parse CSV text → material array ──────────────────────────────────────────
+function parseCSV(text){
+  const lines = text.trim().split("\n");
+  // Find header row (contains "หมวดงาน" or "Category")
+  let dataStart = 3; // default: row index 3 (Excel row 4)
+  const results = [];
+
+  for(let i = dataStart; i < lines.length; i++){
+    const cols = parseCSVLine(lines[i]);
+    if(cols.length < 5) continue;
+    const id   = clean(cols[1]);
+    const desc = clean(cols[2]);
+    if(!id || !desc) continue;
+    results.push({
+      cat:    clean(cols[0]) || "—",
+      id,
+      desc,
+      unit:   clean(cols[3]) || "—",
+      base:   parseFloat(clean(cols[4])) || 0,
+      markup: parseFloat(clean(cols[5])) || 0,
+      source: clean(cols[7]) || "—",
+      updRaw: clean(cols[8]),
+      updBy:  clean(cols[9]) || "—",
+      days:   daysSince(clean(cols[8])),
+    });
+  }
+  return results;
+}
+
+function clean(s){ return (s||"").replace(/^"|"$/g,"").trim(); }
+
+function parseCSVLine(line){
+  const result = [], re = /("(?:[^"]|"")*"|[^,]*)/g;
+  let m;
+  while((m = re.exec(line)) !== null){
+    if(m.index === re.lastIndex){ re.lastIndex++; continue; }
+    result.push(m[1].replace(/^"|"$/g,"").replace(/""/g,'"'));
+  }
+  return result;
+}
+
+// ── Connect to Google Sheets ──────────────────────────────────────────────────
+async function connectSheet(){
+  const raw     = document.getElementById("sheet-url").value.trim();
+  const csvLink = normalizeToCsvUrl(raw);
+  if(!csvLink){ showErr("URL ไม่ถูกต้อง — กรุณาวาง URL จาก Google Sheets หรือ Published CSV URL"); return; }
+
+  setLoading(true, "กำลังเชื่อมต่อ... (ลอง CORS Proxy อัตโนมัติ)");
+  try{
+    const data = await fetchSheet(csvLink);
+    if(!data.length) throw new Error("โหลดได้แต่ไม่พบข้อมูล — ตรวจสอบว่า Sheet มีข้อมูลและแถวเริ่มต้นที่ Row 4");
+    sheetId = csvLink;
+    localStorage.setItem("mpm_sheet_id",  csvLink);
+    localStorage.setItem("mpm_sheet_url", raw);
+    setLoading(false);
+    launchApp(data);
+  } catch(e){
+    setLoading(false);
+    showErr(e.message);
+  }
+}
+
+async function fetchSheet(csvUrl){
+  // Direct fetch — works when hosted on GitHub Pages / any HTTPS server
+  // Google Sheets /pub?output=csv has permissive CORS headers on HTTPS origins
+  const res = await fetch(csvUrl, {signal: AbortSignal.timeout(12000)});
+  if(!res.ok) throw new Error(`HTTP ${res.status} — ตรวจสอบ URL อีกครั้ง`);
+  const text = await res.text();
+  if(text.includes("Sign in") || text.includes("accounts.google.com"))
+    throw new Error("Sheet ยังไม่ได้ Publish — ไปที่ File → Share → Publish to web");
+  if(text.trim().length < 20)
+    throw new Error("ไม่มีข้อมูลใน Sheet — ตรวจสอบว่า Sheet มีข้อมูลและ Publish ถูก Sheet");
+  return parseCSV(text);
+}
+
+function setLoading(on, txt=""){
+  const lb = document.getElementById("loading-box");
+  const btn= document.getElementById("btn-load");
+  lb.style.display = on ? "flex" : "none";
+  btn.disabled = on;
+  if(txt) document.getElementById("loading-txt").textContent = txt;
+  hideErr();
+}
+
+function showErr(msg){
+  const b = document.getElementById("err-box");
+  b.textContent = "⚠️ " + msg;
+  b.style.display = "block";
+}
+function hideErr(){ document.getElementById("err-box").style.display = "none"; }
+
+// ── Auto-reconnect from localStorage ─────────────────────────────────────────
+window.addEventListener("DOMContentLoaded", async ()=>{
+  const savedCsvUrl = localStorage.getItem("mpm_sheet_id");
+  const savedRawUrl = localStorage.getItem("mpm_sheet_url");
+  if(savedCsvUrl){
+    document.getElementById("sheet-url").value = savedRawUrl || savedCsvUrl;
+    setLoading(true, "กำลังโหลดข้อมูลล่าสุดจาก Google Sheets...");
+    try{
+      const data = await fetchSheet(savedCsvUrl);
+      sheetId = savedCsvUrl;
+      setLoading(false);
+      launchApp(data);
+    } catch(e){
+      setLoading(false);
+      // Silent fail — let user re-enter URL
+    }
+  }
+});
+
+function changeSheet(){
+  localStorage.removeItem("mpm_sheet_id");
+  localStorage.removeItem("mpm_sheet_url");
+  location.reload();
+}
+
+async function refreshData(){
+  const dot   = document.getElementById("dot");
+  const label = document.getElementById("refresh-label");
+  dot.classList.add("loading");
+  label.textContent = "กำลังโหลดข้อมูลใหม่...";
+  try{
+    const data = await fetchSheet(sheetId);  // sheetId now holds full CSV URL
+    DB = data;
+    updateStats();
+    buildCatPills();
+    render();
+    dot.classList.remove("loading");
+    const now = new Date().toLocaleTimeString("th-TH");
+    label.textContent = `อัปเดตล่าสุด: ${now} — Real-time จาก Google Sheets`;
+  } catch(e){
+    dot.classList.remove("loading");
+    label.textContent = "⚠️ โหลดไม่สำเร็จ — ตรวจสอบการเชื่อมต่อ";
+  }
+}
+
+// ── Launch App ────────────────────────────────────────────────────────────────
+function launchApp(data){
+  DB  = data;
+  SEL = {};
+  document.getElementById("cfg-screen").style.display = "none";
+  document.getElementById("app-screen").style.display = "block";
+  document.getElementById("sheet-label").textContent  = "🔗 เชื่อมต่อ Google Sheets (Real-time)";
+  document.getElementById("pdate").textContent = new Date().toLocaleDateString("th-TH",{year:"numeric",month:"long",day:"numeric"});
+  updateStats();
+  buildCatPills();
+  render();
+  switchTab("search");
+  const now = new Date().toLocaleTimeString("th-TH");
+  document.getElementById("refresh-label").textContent = `โหลด ${data.length} รายการ · ${now} — Real-time จาก Google Sheets`;
+}
+
+function updateStats(){
+  const ok  = DB.filter(m=>m.days<=60).length;
+  const rev = DB.filter(m=>m.days>60&&m.days<=90).length;
+  const exp = DB.filter(m=>m.days>90).length;
+  document.getElementById("chip-ok").textContent  = `✅ ${ok}`;
+  document.getElementById("chip-rev").textContent = `⚠️ ${rev}`;
+  document.getElementById("chip-exp").textContent = `⛔ ${exp}`;
+}
+
+function buildCatPills(){
+  const cats = ["ทั้งหมด", ...new Set(DB.map(m=>m.cat))];
+  const el = document.getElementById("cat-pills");
+  el.innerHTML = "";
+  cats.forEach(c=>{
+    const btn = document.createElement("button");
+    btn.className = "pill" + (c===activeCat?" active":"");
+    btn.textContent = c;
+    btn.onclick = ()=>{ activeCat=c; document.querySelectorAll(".pill").forEach(b=>b.classList.remove("active")); btn.classList.add("active"); render(); };
+    el.appendChild(btn);
+  });
+}
+
+// ── Render Search ─────────────────────────────────────────────────────────────
+function render(){
+  const kw = document.getElementById("kw").value.trim().toLowerCase();
+  let rows = DB.filter(m=>{
+    const mc = activeCat==="ทั้งหมด" || m.cat===activeCat;
+    const mk = !kw || m.desc.toLowerCase().includes(kw) || m.id.toLowerCase().includes(kw) || m.source.toLowerCase().includes(kw);
+    return mc && mk;
+  });
+  if(sortKey==="price") rows.sort((a,b)=>(b.base*(1+b.markup))-(a.base*(1+a.markup)));
+  else if(sortKey==="days") rows.sort((a,b)=>b.days-a.days);
+  else rows.sort((a,b)=>a.cat.localeCompare(b.cat,"th")||a.id.localeCompare(b.id));
+
+  document.getElementById("rc").textContent = `พบ ${rows.length}/${DB.length}`;
+  const list = document.getElementById("result-list");
+  if(!rows.length){ list.innerHTML='<div class="empty">ไม่พบรายการที่ตรงกับคำค้นหา</div>'; return; }
+
+  list.innerHTML = rows.map(item=>{
+    const sel  = !!SEL[item.id];
+    const st   = badge(item.days);
+    const sell = item.base*(1+item.markup);
+    return `
+    <div class="ritem${sel?" sel":""}" onclick="toggleSel('${item.id}')">
+      <div class="chk${sel?" on":""}">${sel?"✓":""}</div>
+      <div>
+        <div class="idesc">${item.desc}</div>
+        <div class="imeta">
+          <span class="mtag">${item.cat}</span>
+          <span class="mid">${item.id}</span>
+          <span>📦 ${item.source}</span>
+          <span>🗓 ${item.days} วันก่อน · ${item.updBy}</span>
+        </div>
+      </div>
+      <div class="iprice">
+        <div class="sell">${fmt(sell)}</div>
+        <div class="sub">฿/${item.unit} · ทุน ${fmt(item.base)}</div>
+      </div>
+      <div class="sbadge" style="background:${st.bg};color:${st.fg}">${st.lbl}</div>
+    </div>`;
+  }).join("");
+}
+
+function toggleSel(id){
+  const item = DB.find(m=>m.id===id);
+  if(!item) return;
+  if(SEL[id]) delete SEL[id];
+  else SEL[id] = {item, qty:"", remark:""};
+  updateBadge();
+  render();
+  if(currentTab==="project") renderProject();
+}
+
+function updateBadge(){
+  const n = Object.keys(SEL).length;
+  const b = document.getElementById("sel-badge");
+  b.textContent = n; b.style.display = n>0?"inline":"none";
+  document.getElementById("float-btn").style.display = n>0&&currentTab==="search"?"block":"none";
+  document.getElementById("float-n").textContent = n;
+}
+
+// ── Render Project ────────────────────────────────────────────────────────────
+function renderProject(){
+  const items = Object.values(SEL);
+  document.getElementById("p-empty").style.display = items.length===0?"block":"none";
+  document.getElementById("p-table").style.display = items.length===0?"none":"block";
+  if(!items.length) return;
+
+  document.getElementById("p-rows").innerHTML = items.map(({item,qty,remark},i)=>{
+    const sell=item.base*(1+item.markup), q=parseFloat(qty)||0, amt=q*sell, st=badge(item.days);
+    return `
+    <div class="prow" style="background:${i%2===0?"#f8fafc":"#fff"}">
+      <div>
+        <div style="font-size:13px;font-weight:600;color:#1e293b">${item.desc}</div>
+        <div style="font-size:11px;color:#94a3b8"><span class="mono">${item.id}</span> · <span style="background:${st.bg};color:${st.fg};border-radius:4px;padding:0 5px;font-size:10px">${st.lbl}</span></div>
+      </div>
+      <div style="font-size:13px;color:#475569">${item.unit}</div>
+      <div class="tr" style="font-size:13px;font-weight:700;color:#1B2A4A">${fmt(sell)}</div>
+      <input type="number" min="0" value="${qty}" placeholder="0" class="tr"
+        oninput="SEL['${item.id}'].qty=this.value;renderProject()"/>
+      <div class="tr" style="font-size:13px;font-weight:700;color:${q>0?"#1B2A4A":"#cbd5e1"}">${q>0?fmt(amt):"—"}</div>
+      <input type="text" value="${remark}" placeholder="หมายเหตุ..."
+        oninput="SEL['${item.id}'].remark=this.value"/>
+      <button onclick="delete SEL['${item.id}'];updateBadge();render();renderProject()"
+        style="background:#fee2e2;border:none;color:#dc2626;border-radius:6px;cursor:pointer;font-size:17px;width:30px;height:30px;display:flex;align-items:center;justify-content:center">×</button>
+    </div>`;
+  }).join("");
+
+  const total = items.reduce((a,{item,qty})=>a+(parseFloat(qty)||0)*item.base*(1+item.markup),0);
+  document.getElementById("p-total-label").textContent = `รวมมูลค่า · ${items.length} รายการ`;
+  document.getElementById("p-total").textContent = fmt(total);
+}
+
+function copyTSV(){
+  const items = Object.values(SEL);
+  const hdr = ["หมวดงาน","Mat. ID","รายการ","หน่วย","ราคาทุน","Markup%","ราคาขาย","ปริมาณ","มูลค่า","หมายเหตุ"].join("\t");
+  const rows = items.map(({item,qty,remark})=>{
+    const q=parseFloat(qty)||0, sell=item.base*(1+item.markup);
+    return [item.cat,item.id,item.desc,item.unit,item.base.toFixed(2),(item.markup*100).toFixed(0)+"%",sell.toFixed(2),q,(q*sell).toFixed(2),remark].join("\t");
+  });
+  const total = items.reduce((a,{item,qty})=>a+(parseFloat(qty)||0)*item.base*(1+item.markup),0);
+  rows.push(`\t\t\t\t\t\tรวม\t\t${total.toFixed(2)}\t`);
+  navigator.clipboard.writeText([hdr,...rows].join("\n")).then(()=>{
+    const btn = document.getElementById("btn-copy");
+    btn.textContent="✅ คัดลอกแล้ว!"; btn.classList.add("ok");
+    setTimeout(()=>{ btn.textContent="📋 Copy → วางใน Excel"; btn.classList.remove("ok"); },2200);
+  });
+}
+
+// ── Tab ───────────────────────────────────────────────────────────────────────
+function switchTab(tab){
+  currentTab = tab;
+  document.getElementById("pane-search").style.display  = tab==="search" ?"block":"none";
+  document.getElementById("pane-project").style.display = tab==="project"?"block":"none";
+  document.getElementById("t-search").classList.toggle("active",  tab==="search");
+  document.getElementById("t-project").classList.toggle("active", tab==="project");
+  document.getElementById("float-btn").style.display = tab==="search"&&Object.keys(SEL).length>0?"block":"none";
+  if(tab==="project") renderProject();
+}
+</script>
+</body>
+</html>
